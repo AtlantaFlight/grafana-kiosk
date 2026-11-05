@@ -1,0 +1,22 @@
+# systemd unit for grafana-kiosk with the Home Assistant control API.
+# Install: sudo cp grafana-kiosk-ha.service /etc/systemd/system/
+#          sudo systemctl enable --now grafana-kiosk-ha
+#
+# Runs as the desktop user so Chromium can reach the display and mpv can
+# reach PipeWire (audio over HDMI or a USB speaker).
+[Unit]
+Description=Grafana Kiosk (Home Assistant control)
+After=graphical.target network-online.target
+Wants=network-online.target
+
+[Service]
+User=pi
+Environment="DISPLAY=:0"
+Environment="XAUTHORITY=/home/pi/.Xauthority"
+Environment="XDG_RUNTIME_DIR=/run/user/1000"
+ExecStart=/usr/bin/grafana-kiosk -c /etc/grafana-kiosk/config.yaml
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=graphical.target

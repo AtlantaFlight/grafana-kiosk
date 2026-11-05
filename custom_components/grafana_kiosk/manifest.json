@@ -1,0 +1,13 @@
+{
+  "domain": "grafana_kiosk",
+  "name": "Grafana Kiosk",
+  "codeowners": [],
+  "config_flow": true,
+  "dependencies": ["media_source"],
+  "documentation": "https://github.com/grafana/grafana-kiosk",
+  "integration_type": "device",
+  "iot_class": "local_polling",
+  "requirements": [],
+  "version": "0.1.0",
+  "zeroconf": ["_grafana-kiosk._tcp.local."]
+}

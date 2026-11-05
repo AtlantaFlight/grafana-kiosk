@@ -2,19 +2,24 @@ package main
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"log"
+	"net/http"
 	"net/url"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
 	"github.com/ilyakaznacheev/cleanenv"
 
 	"github.com/grafana/grafana-kiosk/pkg/browser"
+	"github.com/grafana/grafana-kiosk/pkg/control"
 	"github.com/grafana/grafana-kiosk/pkg/initialize"
 	"github.com/grafana/grafana-kiosk/pkg/kiosk"
 	"github.com/grafana/grafana-kiosk/pkg/kiosk/config"
@@ -26,6 +31,7 @@ import (
 	"github.com/grafana/grafana-kiosk/pkg/kiosk/login/goauth"
 	"github.com/grafana/grafana-kiosk/pkg/kiosk/login/idtoken"
 	"github.com/grafana/grafana-kiosk/pkg/kiosk/login/local"
+	"github.com/grafana/grafana-kiosk/pkg/kiosk/login/shared"
 )
 
 var (
@@ -335,6 +341,15 @@ func main() {
 		os.Exit(-1)
 	}
 
+	if cfg.Control.Enabled && cfg.Control.Token == "" {
+		log.Println("control.enabled requires control.token (or KIOSK_CONTROL_TOKEN)")
+		os.Exit(-1)
+	}
+	if _, err := control.BuildDisplays(cfg); err != nil {
+		log.Printf("Invalid displays configuration: %v", err)
+		os.Exit(-1)
+	}
+
 	summary(&cfg)
 
 	if cfg.General.LXDEEnabled {
@@ -352,9 +367,15 @@ func main() {
 	log.Println("Using temp dir:", dir)
 	defer func() {
 		log.Println("Cleaning up temp dir:", dir)
-		if err := os.RemoveAll(dir); err != nil {
-			log.Printf("Error cleaning temporary directory: %v", err)
+		// Chromium may still be flushing its profile right after shutdown.
+		var err error
+		for range 5 {
+			if err = os.RemoveAll(dir); err == nil {
+				return
+			}
+			time.Sleep(500 * time.Millisecond)
 		}
+		log.Printf("Error cleaning temporary directory: %v", err)
 	}()
 
 	ctx, cancel := context.WithCancel(context.Background())
@@ -368,9 +389,21 @@ func main() {
 		cancel()
 	}()
 
-	restartDelay := time.Duration(cfg.General.RestartDelayMS) * time.Millisecond
+	if !cfg.Control.Enabled && len(cfg.Displays) == 0 {
+		runKiosk(ctx, func() *config.Config { return &cfg }, dir)
+		return
+	}
+	runControlled(ctx, &cfg, dir)
+}
 
+// runKiosk runs a kiosk session and restarts it after errors until ctx is
+// cancelled. getConfig is called before every (re)start so a restarted
+// session shows the URL that was last requested through the control API.
+func runKiosk(ctx context.Context, getConfig func() *config.Config, dir string) {
 	for {
+		cfg := getConfig()
+		restartDelay := time.Duration(cfg.General.RestartDelayMS) * time.Millisecond
+
 		// Fresh channel each iteration so stale messages from a crashed
 		// session cannot be delivered to the next one.
 		messages := make(chan string)
@@ -384,28 +417,28 @@ func main() {
 			switch cfg.Target.LoginMethod {
 			case "local":
 				log.Printf("Launching local login kiosk")
-				local.Run(ctx, &cfg, dir, &browser.ChromeDP{}, messages)
+				local.Run(ctx, cfg, dir, &browser.ChromeDP{}, messages)
 			case "gcom":
 				log.Printf("Launching GCOM login kiosk")
-				gcom.Run(ctx, &cfg, dir, &browser.ChromeDP{}, messages)
+				gcom.Run(ctx, cfg, dir, &browser.ChromeDP{}, messages)
 			case "goauth":
 				log.Printf("Launching Generic Oauth login kiosk")
-				goauth.Run(ctx, &cfg, dir, &browser.ChromeDP{}, messages)
+				goauth.Run(ctx, cfg, dir, &browser.ChromeDP{}, messages)
 			case "idtoken":
 				log.Printf("Launching idtoken oauth kiosk")
-				idtoken.Run(ctx, &cfg, dir, &browser.ChromeDP{}, messages)
+				idtoken.Run(ctx, cfg, dir, &browser.ChromeDP{}, messages)
 			case "apikey":
 				log.Printf("Launching apikey kiosk")
-				apikey.Run(ctx, &cfg, dir, &browser.ChromeDP{}, messages)
+				apikey.Run(ctx, cfg, dir, &browser.ChromeDP{}, messages)
 			case "aws":
 				log.Printf("Launching AWS SSO kiosk")
-				aws.Run(ctx, &cfg, dir, &browser.ChromeDP{}, messages)
+				aws.Run(ctx, cfg, dir, &browser.ChromeDP{}, messages)
 			case "azuread":
 				log.Printf("Launching AzureAD login kiosk")
-				azuread.Run(ctx, &cfg, dir, &browser.ChromeDP{}, messages)
+				azuread.Run(ctx, cfg, dir, &browser.ChromeDP{}, messages)
 			default:
 				log.Printf("Launching ANON login kiosk")
-				anonymous.Run(ctx, &cfg, dir, &browser.ChromeDP{}, messages)
+				anonymous.Run(ctx, cfg, dir, &browser.ChromeDP{}, messages)
 			}
 		}()
 
@@ -424,4 +457,61 @@ func main() {
 			}
 		}
 	}
+}
+
+// runControlled runs one kiosk session per display and, when enabled, the
+// HTTP control API used by the Home Assistant integration.
+func runControlled(ctx context.Context, cfg *config.Config, dir string) {
+	displays, err := control.BuildDisplays(*cfg)
+	if err != nil {
+		log.Printf("Invalid displays configuration: %v", err)
+		return
+	}
+
+	if cfg.Control.Enabled {
+		hub := &control.Hub{
+			ID:       cfg.Control.DeviceID,
+			Name:     cfg.Control.Name,
+			Version:  Version,
+			Displays: displays,
+			Token:    cfg.Control.Token,
+		}
+		if hub.ID == "" {
+			hub.ID = control.DeviceID()
+		}
+		if hub.Name == "" {
+			hub.Name, _ = os.Hostname()
+		}
+		if cfg.Audio.Enabled {
+			hub.Audio = control.NewAudio(cfg.Audio.Command, cfg.Audio.Volume)
+			defer hub.Audio.Stop()
+		}
+		srv := &http.Server{Addr: cfg.Control.Listen, Handler: hub.Handler(), ReadHeaderTimeout: 10 * time.Second}
+		go func() {
+			log.Printf("Control API listening on %s (device %q, id %s)", cfg.Control.Listen, hub.Name, hub.ID)
+			if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+				log.Printf("Control API stopped: %v", err)
+			}
+		}()
+		defer func() { _ = srv.Close() }()
+	}
+
+	var wg sync.WaitGroup
+	for _, d := range displays {
+		displayDir := filepath.Join(dir, d.ID)
+		if err := os.MkdirAll(displayDir, 0o700); err != nil {
+			log.Printf("Error creating browser dir for display %s: %v", d.ID, err)
+			return
+		}
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			log.Printf("Starting display %q (%s)", d.ID, d.Name)
+			runKiosk(shared.WithController(ctx, d), func() *config.Config {
+				c := d.Config()
+				return &c
+			}, displayDir)
+		}()
+	}
+	wg.Wait()
 }

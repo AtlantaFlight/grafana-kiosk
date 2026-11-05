@@ -1,0 +1,11 @@
+<?xml version="1.0" standalone='no'?>
+<!DOCTYPE service-group SYSTEM "avahi-service.dtd">
+<!-- Lets Home Assistant discover the kiosk.
+     Install: sudo cp grafana-kiosk.avahi.service /etc/avahi/services/grafana-kiosk.service -->
+<service-group>
+  <name replace-wildcards="yes">%h</name>
+  <service>
+    <type>_grafana-kiosk._tcp</type>
+    <port>8099</port>
+  </service>
+</service-group>

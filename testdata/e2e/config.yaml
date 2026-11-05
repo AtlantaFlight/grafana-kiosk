@@ -1,0 +1,33 @@
+general:
+  kiosk-mode: full
+  headless: true
+  page-load-delay-ms: 500
+  window-size: "800,450"
+  browser-path: /usr/bin/google-chrome
+target:
+  login-method: anon
+  URL: http://127.0.0.1:8765/d/noc/
+control:
+  enabled: true
+  listen: 127.0.0.1:8099
+  token: testtoken
+  name: E2E Pi
+audio:
+  enabled: true
+  command: ["ffplay", "-nodisp", "-autoexit", "-loglevel", "quiet", "-volume", "{volume}", "{url}"]
+presets:
+  - name: NOC
+    url: http://127.0.0.1:8765/d/noc/
+  - name: Network
+    url: http://127.0.0.1:8765/d/net/
+displays:
+  - id: left
+    name: Left
+    preset: NOC
+  - id: right
+    name: Right
+    preset: Network
+    window-position: "800,0"
+    presets:
+      - name: Alerts
+        url: http://127.0.0.1:8765/d/alert/

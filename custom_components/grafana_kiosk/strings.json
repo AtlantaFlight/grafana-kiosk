@@ -1,0 +1,66 @@
+{
+  "config": {
+    "flow_title": "{name}",
+    "step": {
+      "user": {
+        "title": "Add a Grafana Kiosk",
+        "description": "Connect to the control API of a grafana-kiosk device.",
+        "data": { "host": "Host", "port": "Port", "token": "API token" },
+        "data_description": { "token": "The control.token value from the kiosk's config.yaml." }
+      },
+      "zeroconf_confirm": {
+        "title": "Grafana Kiosk discovered",
+        "description": "Enter the API token for the kiosk at {host}.",
+        "data": { "token": "API token" }
+      },
+      "reauth_confirm": {
+        "title": "Re-enter API token",
+        "data": { "token": "API token" }
+      }
+    },
+    "error": {
+      "cannot_connect": "Could not connect to the kiosk.",
+      "invalid_auth": "The API token was rejected."
+    },
+    "abort": {
+      "already_configured": "This kiosk is already configured.",
+      "reauth_successful": "Token updated."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Flash button defaults",
+        "data": {
+          "flash_color": "Color",
+          "flash_count": "Number of pulses",
+          "flash_period_ms": "Pulse length"
+        }
+      }
+    }
+  },
+  "services": {
+    "show": {
+      "name": "Show dashboard",
+      "description": "Switch kiosk displays to a preset or URL.",
+      "fields": {
+        "device_id": { "name": "Kiosk", "description": "Kiosk device(s)." },
+        "display": { "name": "Display", "description": "Display id or name. Leave empty for all displays." },
+        "preset": { "name": "Preset", "description": "Preset name. Takes precedence over URL." },
+        "url": { "name": "URL", "description": "Dashboard URL, e.g. the dashboardURL from a Grafana alert." },
+        "kiosk": { "name": "Kiosk parameters", "description": "Append the kiosk's kiosk-mode parameters to the URL." }
+      }
+    },
+    "flash": {
+      "name": "Flash displays",
+      "description": "Pulse a colored overlay over kiosk displays.",
+      "fields": {
+        "device_id": { "name": "Kiosk", "description": "Kiosk device(s)." },
+        "display": { "name": "Display", "description": "Display id or name. Leave empty for all displays." },
+        "color": { "name": "Color", "description": "Overlay color. Defaults to the integration option." },
+        "count": { "name": "Pulses", "description": "Number of pulses." },
+        "period_ms": { "name": "Pulse length", "description": "Length of one pulse." }
+      }
+    }
+  }
+}

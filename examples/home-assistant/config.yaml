@@ -1,0 +1,56 @@
+# grafana-kiosk config for one Raspberry Pi 5 driving two displays,
+# controlled from Home Assistant (custom_components/grafana_kiosk).
+#
+# One process opens one Chromium window per entry in `displays`.
+general:
+  kiosk-mode: full
+  autofit: true
+  hide-links: true
+  hide-time-picker: true
+  hide-variables: true
+  # Pi 5 + 4K-capable outputs: set the size of ONE screen so each window
+  # fills its own display.
+  window-size: "1920,1080"
+
+target:
+  login-method: local          # or anon / apikey / ... exactly as before
+  username: kiosk
+  password: changeme
+  URL: https://grafana.example.com # fallback when a display has no preset
+
+control:
+  enabled: true
+  listen: ":8099"
+  # Long random string; paste the same value into Home Assistant.
+  # Generate with: openssl rand -hex 24
+  token: CHANGE-ME
+  name: Office A               # device name in Home Assistant
+
+audio:
+  enabled: true
+  # Default player is mpv (sudo apt install mpv). {url} and {volume} (0-100)
+  # are substituted.
+  # command: ["mpv", "--no-video", "--no-terminal", "--volume={volume}", "{url}"]
+  volume: 0.8
+
+# Presets available on every display.
+presets:
+  - name: NOC
+    url: https://grafana.example.com/d/noc-overview/noc
+  - name: Network
+    url: https://grafana.example.com/d/network/network?var-site=hq
+  - name: Rotation
+    url: https://grafana.example.com/playlists/play/abc123
+
+displays:
+  - id: left
+    name: Left
+    preset: NOC                # shown at startup
+    window-position: "0,0"
+  - id: right
+    name: Right
+    preset: Network
+    window-position: "1920,0"  # x offset = width of the left screen
+    presets:                   # extra presets only for this display
+      - name: On-call
+        url: https://grafana.example.com/d/oncall/on-call?from=now-24h&to=now

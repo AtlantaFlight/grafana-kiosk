@@ -7,6 +7,7 @@ import (
 
 	"github.com/chromedp/cdproto/cdp"
 	"github.com/chromedp/cdproto/inspector"
+	"github.com/chromedp/cdproto/page"
 	"github.com/chromedp/cdproto/runtime"
 	"github.com/chromedp/chromedp"
 
@@ -25,8 +26,21 @@ const (
 
 // ListenBrowserEvents subscribes to chromedp target events for the given context.
 func ListenBrowserEvents(taskCtx context.Context, cfg *config.Config, events BrowserEvents) {
+	ctl := ControllerFrom(taskCtx)
+	var mainFrame cdp.FrameID
 	chromedp.ListenTarget(taskCtx, func(ev any) {
 		switch ev := ev.(type) {
+		case *page.EventFrameNavigated:
+			if ctl != nil && ev.Frame.ParentID == "" {
+				mainFrame = ev.Frame.ID
+				ctl.ObserveURL(ev.Frame.URL)
+			}
+		case *page.EventNavigatedWithinDocument:
+			// Grafana is a SPA: playlists and dashboard links change the URL
+			// without a full frame navigation.
+			if ctl != nil && ev.FrameID == mainFrame {
+				ctl.ObserveURL(ev.URL)
+			}
 		case *runtime.EventConsoleAPICalled:
 			if events&ConsoleAPICall != 0 {
 				log.Printf("console.%s call:", ev.Type)
