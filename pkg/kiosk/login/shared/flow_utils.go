@@ -20,7 +20,14 @@ func SleepPageLoad(cfg *config.Config) {
 
 // RunMessageLoop blocks until ctx is cancelled or a message triggers a reload
 // navigation to dashboardURL. Used by all inner login flow functions.
+// If a Controller is attached to ctx, its commands are executed here as well.
 func RunMessageLoop(ctx context.Context, b browser.Browser, dashboardURL string, messages chan string) error {
+	var commands <-chan Command // nil channel blocks forever when no controller
+	if ctl := ControllerFrom(ctx); ctl != nil {
+		commands = ctl.Commands()
+		ctl.SetOnline(true)
+		defer ctl.SetOnline(false)
+	}
 	for {
 		select {
 		case <-ctx.Done():
@@ -30,6 +37,10 @@ func RunMessageLoop(ctx context.Context, b browser.Browser, dashboardURL string,
 				return err
 			}
 			log.Println("Browser output:", messageFromBrowser)
+		case cmd := <-commands:
+			if err := cmd(ctx); err != nil {
+				log.Printf("Control command failed: %v", err)
+			}
 		}
 	}
 }

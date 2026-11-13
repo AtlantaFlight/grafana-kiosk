@@ -1,5 +1,7 @@
 # Grafana Kiosk
 
+> **This fork** adds multi-display control, presets, attention flashes and audio alerts driven from Home Assistant. See [HOME_ASSISTANT.md](HOME_ASSISTANT.md).
+
 [![Build Status](https://img.shields.io/endpoint.svg?url=https%3A%2F%2Factions-badge.atrox.dev%2Fgrafana%2Fgrafana-kiosk%2Fbadge%3Fref%3Dmain&style=flat)](https://actions-badge.atrox.dev/grafana/grafana-kiosk/goto?ref=main)
 [![Go Report Card](https://goreportcard.com/badge/github.com/grafana/grafana-kiosk)](https://goreportcard.com/report/github.com/grafana/grafana-kiosk)
 

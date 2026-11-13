@@ -63,6 +63,41 @@ type APIKey struct {
 	APIKey string `yaml:"apikey" env:"KIOSK_APIKEY_APIKEY" env-description:"APIKEY"`
 }
 
+// Control HTTP API used by the Home Assistant integration.
+type Control struct {
+	Enabled  bool   `yaml:"enabled" env:"KIOSK_CONTROL_ENABLED" env-default:"false" env-description:"enable the HTTP control API"`
+	Listen   string `yaml:"listen" env:"KIOSK_CONTROL_LISTEN" env-default:":8099" env-description:"address the control API listens on"`
+	Token    string `yaml:"token" env:"KIOSK_CONTROL_TOKEN" env-description:"bearer token required by the control API"`
+	Name     string `yaml:"name" env:"KIOSK_CONTROL_NAME" env-description:"friendly device name (default: hostname)"`
+	DeviceID string `yaml:"device-id" env:"KIOSK_CONTROL_DEVICE_ID" env-description:"stable device id (default: derived from /etc/machine-id)"`
+}
+
+// Audio playback of URLs sent through the control API (e.g. TTS alerts).
+type Audio struct {
+	Enabled bool     `yaml:"enabled" env:"KIOSK_AUDIO_ENABLED" env-default:"false" env-description:"enable audio playback through the control API"`
+	Command []string `yaml:"command" env-description:"player command; {url} and {volume} (0-100) are substituted"`
+	Volume  float64  `yaml:"volume" env:"KIOSK_AUDIO_VOLUME" env-default:"0.8" env-description:"initial volume 0.0-1.0"`
+}
+
+// Preset is a named URL a display can be switched to.
+type Preset struct {
+	Name string `yaml:"name"`
+	URL  string `yaml:"url"`
+}
+
+// Display describes one browser window when driving several displays from
+// one process. Empty fields fall back to the values in General/Target.
+type Display struct {
+	ID             string   `yaml:"id"`
+	Name           string   `yaml:"name"`
+	Preset         string   `yaml:"preset"` // preset shown at startup
+	URL            string   `yaml:"URL"`    // startup URL when no preset is set
+	WindowPosition string   `yaml:"window-position"`
+	WindowSize     string   `yaml:"window-size"`
+	ScaleFactor    string   `yaml:"scale-factor"`
+	Presets        []Preset `yaml:"presets"` // added to the shared presets
+}
+
 // Config configuration for backend.
 type Config struct {
 	BuildInfo BuildInfo `yaml:"buildinfo"`
@@ -71,4 +106,8 @@ type Config struct {
 	GoAuth    GoAuth    `yaml:"goauth"`
 	IDToken   IDToken   `yaml:"idtoken"`
 	APIKey    APIKey    `yaml:"apikey"`
+	Control   Control   `yaml:"control"`
+	Audio     Audio     `yaml:"audio"`
+	Presets   []Preset  `yaml:"presets"`
+	Displays  []Display `yaml:"displays"`
 }

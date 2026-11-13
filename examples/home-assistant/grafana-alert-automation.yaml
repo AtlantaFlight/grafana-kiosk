@@ -1,0 +1,62 @@
+# Home Assistant automation: Grafana alert webhook -> chime + TTS, flash,
+# switch the right-hand displays to the alert's dashboard, then switch back.
+#
+# Grafana: Alerting > Contact points > Webhook, URL:
+#   http://<home-assistant>:8123/api/webhook/grafana-alert-<random>
+alias: Grafana alert to office kiosks
+mode: parallel
+triggers:
+  - trigger: webhook
+    webhook_id: grafana-alert-CHANGE-ME
+    allowed_methods: [POST]
+    local_only: true
+conditions:
+  - condition: template
+    value_template: "{{ trigger.json.status == 'firing' }}"
+variables:
+  alert: "{{ trigger.json.alerts | selectattr('status', 'eq', 'firing') | first }}"
+  kiosks:
+    - media_player.office_a
+    - media_player.office_b
+    - media_player.office_c
+  right_presets:
+    - select.office_a_right_preset
+    - select.office_b_right_preset
+    - select.office_c_right_preset
+  previous: "{{ right_presets | map('states') | list }}"
+actions:
+  - action: grafana_kiosk.flash
+    data:
+      device_id: "{{ kiosks | map('device_id') | list }}"
+      color: [255, 0, 0]
+      count: 8
+      period_ms: 700
+  - if: "{{ alert.dashboardURL | default('') != '' }}"
+    then:
+      - action: grafana_kiosk.show
+        data:
+          device_id: "{{ kiosks | map('device_id') | list }}"
+          display: right
+          url: "{{ alert.dashboardURL }}"
+  - action: chime_tts.say
+    target:
+      entity_id: "{{ kiosks }}"
+    data:
+      chime_path: bells
+      tts_platform: tts.piper          # whichever TTS engine you use
+      volume_level: 0.9
+      message: >-
+        {{ alert.labels.alertname }} is firing.
+        {{ alert.annotations.summary | default('') }}
+  # Put the right-hand displays back on what they showed before.
+  - delay: "00:10:00"
+  - repeat:
+      for_each: "{{ zip(right_presets, previous) | list }}"
+      sequence:
+        - if: "{{ repeat.item[1] not in ['unknown', 'unavailable'] }}"
+          then:
+            - action: select.select_option
+              target:
+                entity_id: "{{ repeat.item[0] }}"
+              data:
+                option: "{{ repeat.item[1] }}"

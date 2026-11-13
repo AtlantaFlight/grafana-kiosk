@@ -1,0 +1,53 @@
+show:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: grafana_kiosk
+          multiple: true
+    display:
+      example: "left"
+      selector:
+        text:
+    preset:
+      example: "NOC"
+      selector:
+        text:
+    url:
+      example: "https://grafana.example.com/d/abc123/alerts"
+      selector:
+        text:
+          type: url
+    kiosk:
+      default: true
+      selector:
+        boolean:
+flash:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: grafana_kiosk
+          multiple: true
+    display:
+      example: "left"
+      selector:
+        text:
+    color:
+      example: [255, 0, 0]
+      selector:
+        color_rgb:
+    count:
+      selector:
+        number:
+          min: 1
+          max: 100
+    period_ms:
+      selector:
+        number:
+          min: 100
+          max: 10000
+          step: 50
+          unit_of_measurement: ms
