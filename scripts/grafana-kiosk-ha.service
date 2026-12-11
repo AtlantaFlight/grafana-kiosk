@@ -6,13 +6,12 @@
 # reach PipeWire (audio over HDMI or a USB speaker).
 [Unit]
 Description=Grafana Kiosk (Home Assistant control)
-After=graphical.target network-online.target
-Wants=network-online.target
+After=network.target
 
 [Service]
-User=pi
+User=pi # change the user to match what is configured on the pi.
 Environment="DISPLAY=:0"
-Environment="XAUTHORITY=/home/pi/.Xauthority"
+Environment="XAUTHORITY=/home/pi/.Xauthority" # chane the user directory to match your setup.
 Environment="XDG_RUNTIME_DIR=/run/user/1000"
 ExecStart=/usr/bin/grafana-kiosk -c /etc/grafana-kiosk/config.yaml
 Restart=always

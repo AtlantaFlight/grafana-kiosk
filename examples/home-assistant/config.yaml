@@ -14,9 +14,13 @@ general:
 
 target:
   login-method: local          # or anon / apikey / ... exactly as before
-  username: kiosk
-  password: changeme
   URL: https://grafana.example.com # fallback when a display has no preset
+
+goauth:
+  auto-login: true
+
+apikey:
+  apikey: "grafana apikey here"
 
 control:
   enabled: true

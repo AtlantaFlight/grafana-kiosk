@@ -39,41 +39,61 @@ The flash is a click-through color overlay that pulses over the dashboard.
 If the display switches dashboards during a flash, the overlay is put back
 for the pulses that are left, so "flash, then switch" works in either order.
 
+## Prerequisites
+
+Install the following services on the Pi .
+``` 
+sudo apt install unclutter
+sudo apt install rng-tools
+```
+
 ## Setting up a Pi
 
-1. **Install the binary.** Build it with
-   `GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -o grafana-kiosk ./pkg/cmd/grafana-kiosk`
-   (or use the prebuilt `grafana-kiosk-linux-arm64`), then copy it to
-   `/usr/bin/grafana-kiosk`.
-2. **Install a player** for alerts: `sudo apt install mpv`. A Pi 5 has no
-   headphone jack, so audio goes to the HDMI displays' speakers or to a USB
-   speaker. Choose the output with `wpctl status` and
-   `wpctl set-default <id>` as the desktop user.
-3. **Write the config.** Start from
-   [`examples/home-assistant/config.yaml`](examples/home-assistant/config.yaml)
-   and save it as `/etc/grafana-kiosk/config.yaml`. Set `control.token` to a
-   long random value, for example from `openssl rand -hex 24`. Presets can be
-   shared by all displays (top-level `presets:`) or belong to one display
-   (`displays[].presets`).
-4. **Run it as a service.** Copy
-   [`scripts/grafana-kiosk-ha.service`](scripts/grafana-kiosk-ha.service) to
-   `/etc/systemd/system/`, adjust the user and UID if yours isn't `pi`/1000,
-   then run `sudo systemctl enable --now grafana-kiosk-ha`.
-5. **Optional: auto-discovery.** Copy
-   [`scripts/grafana-kiosk.avahi.service`](scripts/grafana-kiosk.avahi.service)
-   to `/etc/avahi/services/grafana-kiosk.service`. Home Assistant then finds
-   the Pi on its own and only asks for the token.
+1. Install the binary. Build it with
+```GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -o grafana-kiosk ./pkg/cmd/grafana-kiosk```
+(or use the prebuilt grafana-kiosk-linux-arm64), then copy it to
+```/usr/bin/grafana-kiosk```.
+Check the file permissions after you copy it ```ls -l /usr/bin/grafana-kiosk```. Ensure that there are execute permissions. Id not then run ```sudo chmod 755 /usr/bin/grafana-kiosk```.
 
-Each display is placed with `window-position`, exactly as in upstream
+3. Install a player for alerts: ```sudo apt install mpv```. A Pi 5 has no
+headphone jack, so audio goes to the HDMI displays' speakers or to a USB
+speaker. Choose the output with ```wpctl status``` and
+```wpctl set-default <id>``` as the desktop user.
+
+4. Write the config. Start from
+```examples/home-assistant/config.yaml```
+and save it as ```/etc/grafana-kiosk/config.yaml```. You will likely have to create the directory using ```sudo mkdir /etc/grafana-kiosk``` first. Define your login method. If set to ```apikey``` ensure that you set:
+```
+goauth:
+  auto-login: true
+apikey: 
+  apikey: "put key here"
+```
+You can remove username and password from ```target:``` if using an apikey.
+Set control.token to a long random value, for example from ```openssl rand -hex 24```. This token will be the apikey that HA uses to connect to the grafana-kiosk instance.
+You can also define preset urls here. Presets can be
+shared by all displays (top-level presets:) or belong to one display
+(```displays[].presets```). Ensure you replace the example urls with valid ones or the service will fail to run.
+
+4. Run it as a service. Copy ```scripts/grafana-kiosk-ha.service``` to
+```/etc/systemd/system/```. Ensure that the service script includes a reference to the /etc/grafana-kiosk/config.yaml that was setup in the previous step. It should be an argument to the ```ExecStart=``` as ```-c /etc/grafana-kiosk/config.yaml```. This is also where you will need to configure the default URL, the login method and api key.
+Adjust the user and UID if yours isn't pi/1000 and edit ```Environment="XAUTHORITY=/home/pi/.Xauthority"``` to match your user home dir.
+Then run ```sudo systemctl enable --now grafana-kiosk-ha```.
+
+
+5. Optional: auto-discovery. Copy ```scripts/grafana-kiosk.avahi.service```
+to ```/etc/avahi/services/grafana-kiosk.service```. Home Assistant then finds
+the Pi on its own and only asks for the token.
+
+
+Each display is placed with window-position, exactly as in upstream
 grafana-kiosk. If both windows open on the same screen, the session is
 probably running under Wayland, which ignores window positions. Switch it to
-X11 with `sudo raspi-config` → Advanced Options → Wayland → X11.
+X11 with ```sudo raspi-config``` → Advanced Options → Wayland → X11.
 
 Check the API from another machine:
 
-```sh
-curl -H "Authorization: Bearer $TOKEN" http://office-a.local:8099/api/status
-```
+```curl -H "Authorization: Bearer $TOKEN" http://office-a.local:8099/api/status```
 
 ## Setting up Home Assistant
 
